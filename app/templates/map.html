@@ -2,9 +2,9 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
-  <title>ルート表示</title>
+  <title>ルート候補の表示</title>
 
-  <!-- Leaflet CDN -->
+  <!-- Leaflet -->
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -18,80 +18,143 @@
   ></script>
 
   <style>
-    /* 最低限のレイアウト */
     #map { width: 100%; height: 70vh; }
-    .info { padding: 8px 0; }
+    .routes { margin: 8px 0 12px; }
+    .route-item { border: 1px solid #ddd; padding: 6px; margin-bottom: 6px; }
+    .route-item button { margin-left: 8px; }
+    .summary { margin: 6px 0 10px; }
     pre { background: #f5f5f5; padding: 8px; overflow: auto; }
   </style>
 </head>
 <body>
-  <h1>ルート表示（名古屋 → 栄）</h1>
+  <h1>ルート候補（名古屋 → 栄）</h1>
 
-  <div class="info">
-    <div>合計距離: {{ route_data.total_distance_km }} km</div>
-    <div>合計時間(秒): {{ route_data.total_duration_s }}</div>
-    <div>選択カテゴリ: {{ route_data.selected_categories }}</div>
-  </div>
-
+  <div class="routes" id="routes"></div>
+  <div class="summary" id="summary"></div>
   <div id="map"></div>
 
-  <!-- JSONデータを埋め込み -->
+  <!-- バックエンドからの JSON をそのまま埋め込む -->
   <script id="route-data" type="application/json">
     {{ route_data | tojson }}
   </script>
 
-  <!-- ここで直接 Leaflet 処理を実装 -->
   <script>
-    // Pythonから渡されたデータを取得
-    const data = JSON.parse(document.getElementById("route-data").textContent);
-    const start = data.start;
-    const end = data.end;
-    const stops = data.stops || [];
+    // ====== 受け取り ======
+    const payload = JSON.parse(document.getElementById("route-data").textContent);
+    console.log(payload)
+    const routes = Array.isArray(payload?.results) ? payload.results : [];
+    console.log(routes)
 
-    // 地図を名古屋中心に初期化
-    const map = L.map("map").setView([start.lat, start.lon], 12);
+    // 名古屋・栄（固定）
+    const START = { lat: 35.170915, lon: 136.881537, name: "名古屋" };
+    const END   = { lat: 35.170915, lon: 136.908619, name: "栄" };
 
-    // タイル（OpenStreetMap使用）
+    // ユーティリティ
+    const toNum = v => (typeof v === "string" ? parseFloat(v) : v);
+    const hasCoord = s => s && (s.lat ?? null) !== null && (s.lon ?? null) !== null;
+
+    // ====== 上部リスト描画 ======
+    const routesDiv = document.getElementById("routes");
+    if (routes.length === 0) {
+      routesDiv.textContent = "ルート候補がありません。";
+    } else {
+      routes.forEach((r, i) => {
+        const item = document.createElement("div");
+        item.className = "route-item";
+        const km = r.total_distance_km ?? "-";
+        const sec = r.total_duration_s ?? "-";
+        const stopsCnt = Array.isArray(r.stops) ? r.stops.length : 0;
+        item.innerHTML = `
+          <strong>ルート${i + 1}</strong>
+          <span>（距離: ${km} / 時間: ${sec} / 経由 ${stopsCnt} 箇所）</span>
+          <button data-idx="${i}">表示</button>
+        `;
+        routesDiv.appendChild(item);
+      });
+    }
+
+    // ====== 地図初期化 ======
+    const map = L.map("map").setView([START.lat, START.lon], 13);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "© OpenStreetMap contributors"
     }).addTo(map);
 
-    // 開始・経由・終了をマーカーで追加
-    const markers = [];
+    let currentLayerGroup = null;
 
-    const startMarker = L.marker([start.lat, start.lon])
-      .addTo(map)
-      .bindPopup(`${start.name}（出発）`);
-    markers.push(startMarker);
+    function renderRoute(r) {
+      if (currentLayerGroup) { currentLayerGroup.remove(); currentLayerGroup = null; }
 
-    stops.forEach((s) => {
-      const marker = L.marker([s.lat, s.lon])
-        .addTo(map)
-        .bindPopup(`${s.name}（滞在 ${s.time} 秒）`);
-      markers.push(marker);
+      // stops を安全に整形（座標が無いものは除外）
+      const stops = (Array.isArray(r.stops) ? r.stops : [])
+        .filter(hasCoord)
+        .map(s => ({
+          lat: toNum(s.lat),
+          lon: toNum(s.lon),
+          name: s.name || "(名称未設定)",
+          label: s.label || "",
+          time: s.time || "-",
+          explanation: s.explanation || ""
+        }));
+
+      const layers = [];
+
+      // マーカー（開始）
+      const mStart = L.marker([START.lat, START.lon]).bindPopup(`${START.name}（出発）`);
+      layers.push(mStart);
+
+      // マーカー（経由）
+      stops.forEach((s, idx) => {
+        const html = `
+          <div>
+            <div><strong>${s.name}</strong>${s.label ? "（" + s.label + "）" : ""}</div>
+            <div>滞在時間: ${s.time}</div>
+            ${s.explanation ? `<div style="margin-top:4px;">${s.explanation}</div>` : ""}
+          </div>
+        `;
+        layers.push(L.marker([s.lat, s.lon]).bindPopup(html));
+      });
+
+      // マーカー（到着）
+      const mEnd = L.marker([END.lat, END.lon]).bindPopup(`${END.name}（到着）`);
+      layers.push(mEnd);
+
+      // 折れ線（単純連結）
+      const polyPoints = [
+        [START.lat, START.lon],
+        ...stops.map(s => [s.lat, s.lon]),
+        [END.lat, END.lon]
+      ];
+      const line = L.polyline(polyPoints, { weight: 4 }).addTo(map);
+      layers.push(line);
+
+      currentLayerGroup = L.layerGroup(layers).addTo(map);
+
+      // フィット
+      const group = new L.featureGroup(layers);
+      map.fitBounds(group.getBounds().pad(0.2));
+
+      // 概要
+      const sum = document.getElementById("summary");
+      sum.innerHTML = `
+        <strong>選択中のルート</strong>：
+        距離 ${r.total_distance_km ?? "-"} ／ 時間 ${r.total_duration_s ?? "-"} ／ 停止 ${stops.length} 箇所
+      `;
+    }
+
+    // 初期表示（最初のルート）
+    if (routes.length > 0) renderRoute(routes[0]);
+
+    // ルート切替
+    routesDiv.addEventListener("click", (e) => {
+      if (e.target.tagName === "BUTTON") {
+        const idx = Number(e.target.dataset.idx);
+        renderRoute(routes[idx]);
+      }
     });
-
-    const endMarker = L.marker([end.lat, end.lon])
-      .addTo(map)
-      .bindPopup(`${end.name}（到着）`);
-    markers.push(endMarker);
-
-    // 折れ線（名古屋 → 経由地 → 栄）
-    const polyPoints = [
-      [start.lat, start.lon],
-      ...stops.map((s) => [s.lat, s.lon]),
-      [end.lat, end.lon]
-    ];
-
-    const line = L.polyline(polyPoints, { color: "blue", weight: 4 }).addTo(map);
-
-    // 全体が見えるように調整
-    const group = L.featureGroup([...markers, line]);
-    map.fitBounds(group.getBounds().pad(0.2));
   </script>
 
-  <h2>返却データ（参考）</h2>
+  <h2>受信データ（デバッグ用）</h2>
   <pre>{{ route_data | tojson(indent=2) }}</pre>
 </body>
 </html>

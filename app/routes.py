@@ -1,5 +1,8 @@
 from flask import Blueprint, render_template, request
-from config import NAGOYA,SAKAE
+from .config import NAGOYA,SAKAE,route_main
+from .data.a import ALL_STOPS_LIST # ← ★この行を追加★
+import json
+
 
 bp = Blueprint("main", __name__)
 
@@ -8,9 +11,9 @@ bp = Blueprint("main", __name__)
 def select_page():
     """1) チェックボックスでカテゴリを選ぶページ"""
     categories = [
-        ("relax_photo", "癒し＆フォトスポット系"),
-        ("art_culture", "アート＆カルチャー系"),
-        ("town_human", "町並み＆人情スポット系"),
+        ("癒し＆フォトスポット系", "癒し＆フォトスポット系"),
+        ("アート＆カルチャー系", "アート＆カルチャー系"),
+        ("町並み＆人情スポット系", "町並み＆人情スポット系"),
     ]
     return render_template("index.html", categories=categories)
 
@@ -37,6 +40,13 @@ def show_route():
         "end": SAKAE,
         "selected_categories": selected,
     }
+    print(f"selected:{selected}")
+    selected_list = {}
+    selected_list["required_labels"] = selected
+    print(f"selected_list:{selected_list}")
+    final_plan = route_main(selected_list, ALL_STOPS_LIST) 
+    print(json.dumps(final_plan, indent=4, ensure_ascii=False))
+    
     # ----------------------------------------------------
 
-    return render_template("map.html", route_data=route_data)
+    return render_template("map.html", route_data=final_plan)
