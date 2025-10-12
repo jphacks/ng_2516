@@ -1,7 +1,10 @@
 from flask import Flask
-from .routes import bp
 
 def create_app():
     app = Flask(__name__)
-    app.register_blueprint(bp)
+
+    # Blueprint 登録
+    from app.routes import bp as main_bp
+    app.register_blueprint(main_bp)
+
     return app

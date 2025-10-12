@@ -72,7 +72,6 @@ if len(st.session_state.points) == 2:
             route = nx.shortest_path(G, orig_n, dest_n, weight="cost")
         except nx.NetworkXNoPath:
             route = nx.shortest_path(G, orig_n, dest_n, weight="length")
-
         # 結果地図を作成
         m2 = folium.Map(location=origin, zoom_start=15)
         for u, v in zip(route[:-1], route[1:]):
