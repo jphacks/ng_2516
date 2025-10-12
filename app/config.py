@@ -10,6 +10,17 @@ import random
 from typing import List, Dict, Any, Union
 from .data.a import ALL_STOPS_LIST # ← ★この行を追加★
 
+import math
+
+def haversine_distance(lat1, lon1, lat2, lon2):
+    """ハーバサインで2点間の距離(km)を返す"""
+    R = 6371.0
+    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = math.sin(dlat / 2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2)**2
+    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
 # ----------------------------------------------------
 # --- 設定 ---
 # ----------------------------------------------------
@@ -135,8 +146,8 @@ def route_main(request_data: Dict[str, Any], all_available_stops: List[Dict[str,
     """
     
     # --- 固定値 ---
-    FIXED_START_COORD = "35.6586,139.7454"
-    FIXED_END_COORD = "35.7101,139.8105"
+    FIXED_START_COORD = "35.170915,136.881537"  # 名古屋駅付近
+    FIXED_END_COORD   = "35.170915,136.908619"  # 栄
     
     # 1. 入力データの取得とバリデーション
     required_labels = request_data.get('required_labels', [])
@@ -160,6 +171,25 @@ def route_main(request_data: Dict[str, Any], all_available_stops: List[Dict[str,
         all_coords = []
         total_stop_time_min_s = 0
         total_stop_time_max_s = 0
+        # 3. 各旅程セットに対して距離計算と時間計算を実行
+     
+        # --- 💡 名古屋からの距離順にソート ---
+        try:
+            stop_set = sorted(
+                stop_set,
+                key=lambda s: haversine_distance(
+                    float(NAGOYA["lat"]),
+                    float(NAGOYA["lon"]),
+                    float(s["lat"]),
+                    float(s["lon"]),
+                )
+            )
+        except Exception as e:
+            print(f"[警告] 経由地ソート失敗: {e}")
+
+     
+
+
         
         # 3.1. 座標リストの組み立てと滞在時間の加算
         all_coords.append(FIXED_START_COORD) 
@@ -233,7 +263,6 @@ if __name__ == '__main__':
         # 旅程の選択条件としてラベルを指定
         "required_labels": ["癒し＆フォトスポット系", "町並み＆人情スポット系"] 
     }
-    
     print("--- 最終旅程計画関数実行中 ---")
     try:
         # ★データは、インポートした ALL_STOPS_LIST を使用★

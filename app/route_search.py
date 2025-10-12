@@ -6,10 +6,6 @@ import random
 from typing import List, Dict, Any, Union
 from data.a import ALL_STOPS_LIST # ← ★この行を追加★
 
-#print(ALL_STOPS_LIST)
-# ----------------------------------------------------
-# --- 設定 ---
-# ----------------------------------------------------
 
 # FIXED_START_COORD, FIXED_END_COORD は関数内で定義するため、ここでは省略
 # data は外部ファイルからインポートされる想定（テスト実行部で代替）
@@ -31,7 +27,7 @@ def parse_time_range(time_str: str) -> List[int]:
 # ----------------------------------------------------
 def get_single_distance_by_coords(origin_coords: str, destination_coords: str) -> Dict[str, Union[str, int]]:
     """ 2点間の移動距離と所要時間（秒）を計算する (Distance Matrix API使用) """
-    API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY") # 環境変数からキーを取得
+    API_KEY =  "AIzaSyAntLkiJ_chwbfLeMWeVkz2Qrb9R4z_J3U"  # 環境変数からキーを取得
     BASE_URL = "https://maps.googleapis.com/maps/api/distancematrix/json"
 
     if not API_KEY:

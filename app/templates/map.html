@@ -33,7 +33,7 @@
   <div class="summary" id="summary"></div>
   <div id="map"></div>
 
-  <!-- バックエンドからの JSON をそのまま埋め込む -->
+  <!-- バックエンドからの JSON をそのまま埋め込む（{ status, results:[...] } 形式） -->
   <script id="route-data" type="application/json">
     {{ route_data | tojson }}
   </script>
@@ -41,13 +41,41 @@
   <script>
     // ====== 受け取り ======
     const payload = JSON.parse(document.getElementById("route-data").textContent);
-    console.log(payload)
-    const routes = Array.isArray(payload?.results) ? payload.results : [];
-    console.log(routes)
+    const routes  = Array.isArray(payload?.results) ? payload.results : [];
 
     // 名古屋・栄（固定）
     const START = { lat: 35.170915, lon: 136.881537, name: "名古屋" };
     const END   = { lat: 35.170915, lon: 136.908619, name: "栄" };
+
+    // ====== 表示整形ヘルパー ======
+    function formatDuration(raw) {
+      if (raw === undefined || raw === null || raw === "") return "-";
+      const s = String(raw).replace(/,/g, "");
+      const parts = s.replace(/秒/g, "").split("～").map(x => parseInt(x.trim(), 10)).filter(n => !isNaN(n));
+      if (parts.length === 0) return "-";
+      if (parts.length === 1) return secondsToHMS(parts[0]);
+      return `${secondsToHMS(parts[0])}～${secondsToHMS(parts[1])}`;
+    }
+    function secondsToHMS(sec) {
+      if (isNaN(sec)) return "-";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (h > 0) return `${h}時間${m}分`;
+      return `${m}分`;
+    }
+    function formatRouteDistance(r) {
+      if (r.total_distance_km !== undefined && r.total_distance_km !== null) {
+        const km = Number(r.total_distance_km);
+        return isNaN(km) ? "-" : `${km.toFixed(2)} km`;
+      }
+      if (r.total_distance_m !== undefined && r.total_distance_m !== null) {
+        const m = Number(String(r.total_distance_m).replace(/,/g, ""));
+        if (isNaN(m)) return "-";
+        return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m} m`;
+      }
+      return "-";
+    }
+    function formatStopTime(raw) { return formatDuration(raw); }
 
     // ユーティリティ
     const toNum = v => (typeof v === "string" ? parseFloat(v) : v);
@@ -61,12 +89,18 @@
       routes.forEach((r, i) => {
         const item = document.createElement("div");
         item.className = "route-item";
-        const km = r.total_distance_km ?? "-";
-        const sec = r.total_duration_s ?? "-";
-        const stopsCnt = Array.isArray(r.stops) ? r.stops.length : 0;
+
+        const kmText   = formatRouteDistance(r);
+        const timeText = formatDuration(r.total_duration_s);
+        const cnt      = Array.isArray(r.stops) ? r.stops.length : 0;
+
+        const badge = (r.status && r.status !== "OK")
+          ? ` <span style="color:#b00;">[${r.status}${r.details?.message ? ": " + r.details.message : ""}]</span>`
+          : "";
+
         item.innerHTML = `
-          <strong>ルート${i + 1}</strong>
-          <span>（距離: ${km} / 時間: ${sec} / 経由 ${stopsCnt} 箇所）</span>
+          <strong>ルート${i + 1}</strong>${badge}
+          <span>（距離: ${kmText} / 時間: ${timeText} / 経由 ${cnt} 箇所）</span>
           <button data-idx="${i}">表示</button>
         `;
         routesDiv.appendChild(item);
@@ -100,15 +134,14 @@
       const layers = [];
 
       // マーカー（開始）
-      const mStart = L.marker([START.lat, START.lon]).bindPopup(`${START.name}（出発）`);
-      layers.push(mStart);
+      layers.push(L.marker([START.lat, START.lon]).bindPopup(`${START.name}（出発）`));
 
       // マーカー（経由）
-      stops.forEach((s, idx) => {
+      stops.forEach((s) => {
         const html = `
           <div>
             <div><strong>${s.name}</strong>${s.label ? "（" + s.label + "）" : ""}</div>
-            <div>滞在時間: ${s.time}</div>
+            <div>滞在時間: ${formatStopTime(s.time)}</div>
             ${s.explanation ? `<div style="margin-top:4px;">${s.explanation}</div>` : ""}
           </div>
         `;
@@ -116,8 +149,7 @@
       });
 
       // マーカー（到着）
-      const mEnd = L.marker([END.lat, END.lon]).bindPopup(`${END.name}（到着）`);
-      layers.push(mEnd);
+      layers.push(L.marker([END.lat, END.lon]).bindPopup(`${END.name}（到着）`));
 
       // 折れ線（単純連結）
       const polyPoints = [
@@ -138,7 +170,7 @@
       const sum = document.getElementById("summary");
       sum.innerHTML = `
         <strong>選択中のルート</strong>：
-        距離 ${r.total_distance_km ?? "-"} ／ 時間 ${r.total_duration_s ?? "-"} ／ 停止 ${stops.length} 箇所
+        距離 ${formatRouteDistance(r)} ／ 時間 ${formatDuration(r.total_duration_s)} ／ 停止 ${stops.length} 箇所
       `;
     }
 
