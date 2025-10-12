@@ -1,6 +1,11 @@
 # 景歩
 
-[![IMAGE ALT TEXT HERE](https://jphacks.com/wp-content/uploads/2025/05/JPHACKS2025_ogp.jpg)](https://www.youtube.com/watch?v=lA9EluZugD8)
+
+## 🎬 デモ動画
+
+<video src="https://github.com/jphacks/ng_2516/blob/main/demo.mp4" width="600" controls></video>
+
+
 
 ## 製品概要
 ### 背景(製品開発のきっかけ、課題等）
