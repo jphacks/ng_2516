@@ -2,9 +2,7 @@
 
 
 ## 🎬 デモ動画
-
-<video src="https://github.com/jphacks/ng_2516/blob/main/demo.mp4" width="600" controls></video>
-
+<video src="https://github.com/jphacks/ng_2516/raw/main/demo.mp4" width="600" controls></video>
 
 
 ## 製品概要
