@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <title>行きたい場所を選ぶ</title>
+</head>
+<body>
+  <h1>行きたい場所を選ぶ</h1>
+
+  <form action="/route" method="post">
+    <fieldset>
+      <legend>カテゴリ（複数選択可）</legend>
+      {% for key, label in categories %}
+        <div>
+          <label>
+            <input type="checkbox" name="categories" value="{{ key }}">
+            {{ label }}
+          </label>
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    <div style="margin-top: 12px;">
+      <button type="submit">この条件でルートを見る</button>
+    </div>
+  </form>
+</body>
+</html>
