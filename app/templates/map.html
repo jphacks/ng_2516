@@ -6,51 +6,89 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <!-- Leaflet -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-    crossorigin=""
-  />
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-    crossorigin=""
-  ></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
   <style>
     :root{
-      --bg:#f5f7fb; --fg:#0f172a; --muted:#64748b; --ok:#10b981; --err:#ef4444;
-      --card:#ffffff; --line:#e5e7eb; --shadow:0 6px 20px rgba(2,6,23,.07);
-      --radius:16px;
+      --bg:#f6f8fc; --fg:#0f172a; --muted:#64748b;
+      --ok:#10b981; --err:#ef4444; --line:#e5e7eb; --card:#ffffff;
+      --radius:16px; --shadow:0 10px 30px rgba(2,6,23,.10);
+      --grad: radial-gradient(1000px 500px at 0% 0%, #eef2ff 0%, transparent 60%),
+              radial-gradient(1200px 500px at 100% -10%, #ecfdf5 0%, transparent 50%);
     }
     *{box-sizing:border-box}
-    body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif}
-    header{position:sticky;top:0;background:rgba(255,255,255,.7);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+    body{margin:0;background:var(--bg);background-image:var(--grad);color:var(--fg);
+         font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif}
+    header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.75);
+           backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
     .wrap{max-width:1100px;margin:0 auto;padding:20px}
-    h1{margin:8px 0 0;font-size:28px;letter-spacing:.02em}
+    h1{margin:6px 0 0;font-size:28px;letter-spacing:.02em}
 
-    /* パネル */
-    .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;margin-top:14px}
-    /* ルートカードの並び */
-    .routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin: 8px 0 12px;}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+           box-shadow:var(--shadow);padding:14px 16px;margin-top:14px}
+
+    /* 候補カード */
+    .routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin: 12px 0;}
     .route-item{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;box-shadow:var(--shadow)}
     .route-item strong{font-size:16px}
     .badge{font-size:10px;display:inline-block;margin-left:6px;border-radius:999px;padding:2px 8px}
     .badge.ok{background:#d1fae5;color:#065f46}
     .badge.err{background:#fee2e2;color:#991b1b}
-    .route-item button{margin-top:8px;margin-left:0;background:var(--ok);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}
-    .route-item button:hover{background:#0ea37a}
+    .muted{color:var(--muted)}
+    .route-item button{margin-top:10px;background:var(--ok);color:#fff;border:none;border-radius:10px;
+                       padding:10px 12px;font-weight:800;cursor:pointer;transition:transform .15s}
+    .route-item button:hover{transform:translateY(-1px)}
 
-    /* サマリー行 */
-    .summary.panel{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    /* サマリー */
+    .summary{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
     .summary b{margin-right:6px}
     .summary .muted{color:var(--muted)}
 
-    /* 地図 */
+    /* 地図カード */
     #map { width: 100%; height: 70vh; border-radius:14px; overflow:hidden; }
     .map-wrap{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:10px}
-    pre { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px; box-shadow:var(--shadow); }
+    details{border-radius:12px}
+    pre{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:var(--shadow);overflow:auto}
+
+    /* ==== ▼ ポップアップ＆カスタムピンのスタイル ▼ ==== */
+    /* Leaflet popup wrapper override */
+    .poi-popup .leaflet-popup-content-wrapper{
+      border-radius:14px; border:1px solid var(--line); box-shadow:var(--shadow);
+      padding:0; overflow:hidden;
+    }
+    .poi-popup .leaflet-popup-tip{ display:none; }
+    .popup-card{ padding:12px 14px; max-width:320px; }
+    .popup-header{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+    .popup-index{ width:26px; height:26px; border-radius:7px; background:#111827; color:#fff;
+                  font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; }
+    .popup-title{ font-weight:800; font-size:15px; line-height:1.35; }
+    .popup-desc{ margin-top:8px; color:var(--muted); font-size:13px }
+    .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+    .chip{ font-size:12px; border:1px solid var(--line); padding:4px 8px; border-radius:999px; background:#fff }
+    .label-badge{ font-size:11px; background:#f3f4f6; border:1px solid var(--line);
+                  color:#374151; padding:3px 8px; border-radius:999px; display:inline-block; }
+
+    /* Numbered stop icon */
+    .stop-icon .pin{
+      position:relative; width:28px; height:40px; border-radius:14px 14px 14px 0;
+      background:linear-gradient(180deg,#2563eb,#1d4ed8);
+      box-shadow:0 6px 18px rgba(29,78,216,.35);
+      transform:rotate(45deg);
+      display:flex; align-items:center; justify-content:center; color:#fff;
+    }
+    .stop-icon .pin span{
+      transform:rotate(-45deg); font-weight:800; font-size:12px;
+    }
+
+    /* Start/Goal icons */
+    .sg-icon .pin{
+      position:relative; width:30px; height:30px; border-radius:999px;
+      background:linear-gradient(180deg,#10b981,#059669);
+      box-shadow:0 6px 16px rgba(5,150,105,.35);
+      display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900;
+    }
+    .sg-icon.goal .pin{ background:linear-gradient(180deg,#f59e0b,#d97706); }
   </style>
 </head>
 <body>
@@ -61,26 +99,21 @@
   </header>
 
   <main class="wrap">
-
-    <!-- 上部：候補カード -->
     <div class="routes" id="routes"></div>
 
-    <!-- サマリー -->
-    <div class="summary panel" id="summary">距離 - ／ 時間 - ／ 停止 - 箇所</div>
+    <div class="panel summary" id="summary">距離 - ／ 時間 - ／ 停止 - 箇所</div>
 
-    <!-- 地図 -->
     <div class="map-wrap panel">
       <div id="map"></div>
     </div>
 
-    <!-- デバッグ -->
-    <details class="panel" style="margin-top:14px">
+    <details class="panel">
       <summary class="muted">受信データ（デバッグ用）</summary>
       <pre>{{ route_data | tojson(indent=2) }}</pre>
     </details>
   </main>
 
-  <!-- バックエンドからの JSON をそのまま埋め込み（{ status, results:[...] } 形式） -->
+  <!-- バックエンドの JSON -->
   <script id="route-data" type="application/json">
     {{ route_data | tojson }}
   </script>
@@ -123,6 +156,9 @@
       return "-";
     }
     function formatStopTime(raw) { return formatDuration(raw); }
+    function escapeHtml(str=''){ return String(str)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#039;"); }
 
     // ユーティリティ
     const toNum = v => (typeof v === "string" ? parseFloat(v) : v);
@@ -155,53 +191,70 @@
     }
 
     // ====== 地図初期化 ======
-    const map = L.map("map").setView([START.lat, START.lon], 13);
+    const map = L.map("map", { zoomControl: true }).setView([START.lat, START.lon], 13);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap contributors"
+      maxZoom: 19, attribution: "© OpenStreetMap contributors"
     }).addTo(map);
+    L.control.scale().addTo(map);
+
+    // カスタムアイコン
+    const stopIcon = (n)=> L.divIcon({
+      className:'stop-icon',
+      html:`<div class="pin"><span>${n}</span></div>`,
+      iconSize:[28,40], iconAnchor:[14,38], popupAnchor:[0,-30]
+    });
+    const sgIcon = (letter,goal=false)=> L.divIcon({
+      className:`sg-icon ${goal?'goal':''}`,
+      html:`<div class="pin">${letter}</div>`,
+      iconSize:[30,30], iconAnchor:[15,24], popupAnchor:[0,-22]
+    });
 
     let currentLayerGroup = null;
 
     function renderRoute(r) {
       if (currentLayerGroup) { currentLayerGroup.remove(); currentLayerGroup = null; }
 
-      // stops を安全に整形（座標が無いものは除外）
+      // stops を整形＋名古屋からの距離で昇順
       const stops = (Array.isArray(r.stops) ? r.stops : [])
         .filter(hasCoord)
         .map(s => ({
-          lat: toNum(s.lat),
-          lon: toNum(s.lon),
+          lat: toNum(s.lat), lon: toNum(s.lon),
           name: s.name || "(名称未設定)",
-          label: s.label || "",
-          time: s.time || "-",
+          label: s.label || "", time: s.time || "-",
           explanation: s.explanation || ""
         }))
-        // ★ UIはそのまま、見え方改善のため：名古屋からの距離で昇順
         .sort((a,b)=>{
-          const d = (x)=>Math.hypot(x.lat-START.lat, x.lon-START.lon);
+          const d = x => Math.hypot(x.lat-START.lat, x.lon-START.lon);
           return d(a) - d(b);
         });
 
       const layers = [];
 
-      // マーカー（開始）
-      layers.push(L.marker([START.lat, START.lon]).bindPopup(`${START.name}（出発）`));
+      // マーカー（開始 / 終了）
+      layers.push(L.marker([START.lat, START.lon], {icon: sgIcon('S')}).bindPopup(`${START.name}（出発）`, {className:'poi-popup', maxWidth: 320}));
+      layers.push(L.marker([END.lat, END.lon], {icon: sgIcon('G', true)}).bindPopup(`${END.name}（到着）`, {className:'poi-popup', maxWidth: 320}));
 
       // マーカー（経由）
-      stops.forEach((s) => {
+      stops.forEach((s, idx) => {
         const html = `
-          <div>
-            <div><strong>${s.name}</strong>${s.label ? "（" + s.label + "）" : ""}</div>
-            <div>滞在時間: ${formatStopTime(s.time)}</div>
-            ${s.explanation ? `<div style="margin-top:4px;">${s.explanation}</div>` : ""}
+          <div class="popup-card">
+            <div class="popup-header">
+              <div class="popup-index">${idx+1}</div>
+              <div class="popup-title">${escapeHtml(s.name)}</div>
+            </div>
+            ${s.label ? `<span class="label-badge">${escapeHtml(s.label)}</span>` : ""}
+            <div class="chips">
+              <span class="chip">⏱ ${escapeHtml(formatStopTime(s.time))}</span>
+              <span class="chip">📍 ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}</span>
+            </div>
+            ${s.explanation ? `<div class="popup-desc">${escapeHtml(s.explanation)}</div>` : ""}
           </div>
         `;
-        layers.push(L.marker([s.lat, s.lon]).bindPopup(html));
+        layers.push(
+          L.marker([s.lat, s.lon], {icon: stopIcon(idx+1)})
+           .bindPopup(html, {className:'poi-popup', maxWidth: 320})
+        );
       });
-
-      // マーカー（到着）
-      layers.push(L.marker([END.lat, END.lon]).bindPopup(`${END.name}（到着）`));
 
       // 折れ線（単純連結）
       const polyPoints = [
@@ -209,20 +262,18 @@
         ...stops.map(s => [s.lat, s.lon]),
         [END.lat, END.lon]
       ];
-      const line = L.polyline(polyPoints, { weight: 4 }).addTo(map);
+      const line = L.polyline(polyPoints, { weight: 4, color:'#2563eb' }).addTo(map);
       layers.push(line);
 
       currentLayerGroup = L.layerGroup(layers).addTo(map);
 
       // フィット
       const group = new L.featureGroup(layers);
-      map.fitBounds(group.getBounds().pad(0.2));
+      map.fitBounds(group.getBounds().pad(0.22));
 
       // 概要
       const sum = document.getElementById("summary");
-      sum.innerHTML = `
-        <b>選択中のルート</b>：距離 <b>${formatRouteDistance(r)}</b> ／ 時間 <b>${formatDuration(r.total_duration_s)}</b> ／ 停止 ${stops.length} 箇所
-      `;
+      sum.innerHTML = `<b>選択中のルート</b>：距離 <b>${formatRouteDistance(r)}</b> ／ 時間 <b>${formatDuration(r.total_duration_s)}</b> ／ 停止 ${stops.length} 箇所`;
     }
 
     // 初期表示（最初のルート）
