@@ -1,10 +1,8 @@
 from flask import Blueprint, render_template, request
+from config import NAGOYA,SAKAE
 
 bp = Blueprint("main", __name__)
 
-# 固定: 名古屋→栄
-NAGOYA = {"lat": 35.170915, "lon": 136.881537, "name": "名古屋"}
-SAKAE  = {"lat": 35.170915, "lon": 136.908619, "name": "栄"}
 
 @bp.route("/", methods=["GET"])
 def select_page():
